@@ -1,0 +1,41 @@
+#
+# Build stage
+#
+
+FROM maven:3.8.4-openjdk-11 AS build
+
+ARG     FW__ARTIFACTORY_USERNAME
+ARG     FW__ARTIFACTORY_API_KEY
+ARG     FW__JAVA_LIBS_BUILD_PROFILE
+
+ENV     ARTIFACTORY_USERNAME=${FW__ARTIFACTORY_USERNAME}
+ENV     ARTIFACTORY_PASSWORD=${FW__ARTIFACTORY_API_KEY}
+ENV     FW__JAVA_LIBS_BUILD_PROFILE=${FW__JAVA_LIBS_BUILD_PROFILE}
+
+WORKDIR /app
+
+COPY    app/ .
+RUN     mvn -s settings.xml -P ${FW__JAVA_LIBS_BUILD_PROFILE} clean install
+
+#
+# Runtime stage
+#
+
+FROM openjdk:11
+
+WORKDIR /app
+
+COPY    --from=build /app/catalog-resource/target/catalog.jar ./app.jar
+
+# Install the New Relic Java agent
+RUN     apt-get update && apt-get install -y wget unzip
+RUN     wget -O newrelic.zip https://download.newrelic.com/newrelic/java-agent/newrelic-agent/current/newrelic-java.zip
+RUN     unzip newrelic.zip
+RUN     rm newrelic.zip
+RUN     mv newrelic/newrelic.jar .
+RUN     rm -rf newrelic
+
+# Run the application
+EXPOSE  8080
+
+ENTRYPOINT ["java","-Xms3072m","-Xmx3300m","-javaagent:newrelic.jar","-jar","app.jar"]

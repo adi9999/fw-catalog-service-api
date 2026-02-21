@@ -1,0 +1,1 @@
+DROP TABLE fwdb.public.flyway_schema_history_catalog;

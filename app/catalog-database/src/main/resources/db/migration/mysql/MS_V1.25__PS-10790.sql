@@ -1,0 +1,2 @@
+insert into T_DAAS_DATA_TYPES(Name, DB_VIEW_NAME, DESCRIPTION, DATA_SOURCE, ROW_LIMIT, IS_ACTIVE)
+VALUES('Asin Forecasting Monthly', 'vc.vw_fact_asin_forecast_monthly', 'Pulls in asin forecasting monthly data', 'View', 1000, 1);

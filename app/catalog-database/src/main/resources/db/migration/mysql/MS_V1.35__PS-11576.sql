@@ -1,0 +1,1 @@
+alter table T_PO_GOLDEN_DATA modify MODEL_NUMBER varchar(50) null;

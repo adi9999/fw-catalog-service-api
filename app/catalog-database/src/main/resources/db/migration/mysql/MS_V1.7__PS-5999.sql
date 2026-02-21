@@ -1,0 +1,1 @@
+delete from T_PDP_COLUMN where Label = 'Review Total At Variant Level';

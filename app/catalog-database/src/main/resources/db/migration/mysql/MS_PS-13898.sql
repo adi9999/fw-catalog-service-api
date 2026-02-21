@@ -1,0 +1,1 @@
+DROP TABLE nfw_prod_db.flyway_schema_history_catalog;

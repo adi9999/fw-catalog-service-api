@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <springProperty scope="context" name="applicationName" source="spring.application.name"/>
+
+    <property name="LOGS_FOLDER" value="./logs"/>
+    <property name="LOG_FILE" value="${applicationName}"/>
+    <property name="LOGS_PATH" value="${LOGS_FOLDER}/${LOG_FILE}"/>
+
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOGS_PATH}</file>
+        <!-- rollingPolicy dictates RollingFileAppender behavior when rollover occurs -->
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOGS_PATH}-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+            <timeBasedFileNamingAndTriggeringPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedFNATP">
+                <maxFileSize>10MB</maxFileSize>
+            </timeBasedFileNamingAndTriggeringPolicy>
+        </rollingPolicy>
+
+        <encoder>
+            <!-- using the replace function below to exclude the correlationId and authId from messages that do not carry a correlationId or a authId -->
+            <pattern>%date{YYYY-MM-dd HH:mm:ss} %level [%thread] %replace(correlationId=[%X{correlationId}]){'correlationId=\[\]', ''} %replace(authId=[%X{authId}]){'authId=\[\]', ''} %logger{10} %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <!-- using the replace function below to exclude the correlationId and authId from messages that do not carry a correlationId or a authId -->
+            <pattern>%date{YYYY-MM-dd HH:mm:ss} %level [%thread] %replace(correlationId=[%X{correlationId}]){'correlationId=\[\]', ''} %replace(authId=[%X{authId}]){'authId=\[\]', ''} %logger{10} %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="FILE"/>
+        <appender-ref ref="STDOUT"/>
+    </root>
+
+    <logger name="org.springframework" level="INFO">
+        <appender-ref ref="FILE"/>
+    </logger>
+
+    <logger name="org.apache" level="INFO">
+        <appender-ref ref="FILE"/>
+    </logger>
+</configuration>

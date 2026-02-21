@@ -1,0 +1,16 @@
+INSERT INTO T_DATA_DOWNLOAD_COLUMN (VALUE, LABEL, DATA_TYPE)
+VALUES ('download_date', 'Download Date', 'Q_AND_A'),
+	('asin', 'Asin', 'Q_AND_A'),
+	('product_name', 'Product Name', 'Q_AND_A'),
+	('product_brandname', 'Product Brand Name', 'Q_AND_A'),
+	('product_url', 'Product URL', 'Q_AND_A'),
+	('product_question_url', 'Product Question URL', 'Q_AND_A'),
+	('question_id', 'Question ID', 'Q_AND_A'),
+	('question_url', 'Question URL', 'Q_AND_A'),
+	('question', 'Question', 'Q_AND_A'),
+	('answer_id', 'Answer ID', 'Q_AND_A'),
+	('answer', 'Answer', 'Q_AND_A'),
+	('votes', 'Votes', 'Q_AND_A'),
+	('answer_author', 'Answer Author', 'Q_AND_A'),
+	('answer_date', 'Answer Date', 'Q_AND_A'),
+	('author_badge', 'Author Badge', 'Q_AND_A');

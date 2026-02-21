@@ -1,0 +1,1 @@
+UPDATE `T_MODULE` SET `NAME` = 'ASIN Central' WHERE (`ID` = '10');

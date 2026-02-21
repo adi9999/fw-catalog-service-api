@@ -1,0 +1,4 @@
+INSERT INTO `T_MODULE`
+(`ID`,`IS_ACTIVE`,`IS_DELETED`,`NAME`,`PARENT_MODULE_ID`,`MODULE_TYPE_ID`,`CREATED_ON`,`CREATED_BY`,`MODIFIED_ON`,`MODIFIED_BY`)
+VALUES
+(0,'Y','N','PO and Inventory Dashboard',null,5,now(),null,null,null);

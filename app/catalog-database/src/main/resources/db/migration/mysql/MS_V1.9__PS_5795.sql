@@ -1,0 +1,3 @@
+UPDATE T_MODULE
+SET NAME = "Coupon ML"
+WHERE NAME = "MMM Coupon What if";

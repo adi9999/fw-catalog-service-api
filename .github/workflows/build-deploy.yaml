@@ -1,0 +1,174 @@
+#
+# Build and Deploy workflow
+#
+
+name: Build and Deploy
+on:
+  push:
+    tags:
+      - v[0-9]+.[0-9]+.[0-9]+             # Production release
+      - v[0-9]+.[0-9]+.[0-9]+-rc-[0-9]+   # Release candidate (staging)
+      - v[0-9]+.[0-9]+.[0-9]+-qa-[0-9]+   # Quality assurance
+      - v[0-9]+.[0-9]+.[0-9]+-dev-[0-9]+  # Development
+
+jobs:
+  build:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+
+      #
+      # Checkout the repo
+      #
+
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      #
+      # Environment Identification
+      #
+
+      - name: Environment Identification
+        id: environmentIdentification
+        run: |
+
+          # Identify the deployment environment based on the tag
+          if [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]+.[0-9]+.[0-9]+$ ]]; then
+
+            echo "BUILD__AWS_ACCOUNT_ID=${{ secrets.FW__ECR_PRODUCTION_AWS_ACCOUNT_ID }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_ACCESS_KEY_ID=${{ secrets.FW__ECR_PRODUCTION_AWS_ACCESS_KEY_ID }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_SECRET_ACCESS_KEY=${{ secrets.FW__ECR_PRODUCTION_AWS_SECRET_ACCESS_KEY }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_REGION=${{ secrets.FW__ECR_PRODUCTION_AWS_REGION }}" >> $GITHUB_ENV
+
+            echo "BUILD__JAVA_PROFILE_NAME=prod" >> $GITHUB_ENV
+            echo "BUILD__ARGOCD_ENVIRONMENT_NAME=production" >> $GITHUB_ENV
+
+          elif [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]+.[0-9]+.[0-9]+-rc-[0-9]+$ ]]; then
+
+            echo "BUILD__AWS_ACCOUNT_ID=${{ secrets.FW__ECR_STAGING_AWS_ACCOUNT_ID }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_ACCESS_KEY_ID=${{ secrets.FW__ECR_STAGING_AWS_ACCESS_KEY_ID }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_SECRET_ACCESS_KEY=${{ secrets.FW__ECR_STAGING_AWS_SECRET_ACCESS_KEY }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_REGION=${{ secrets.FW__ECR_STAGING_AWS_REGION }}" >> $GITHUB_ENV
+
+            echo "BUILD__JAVA_PROFILE_NAME=staging" >> $GITHUB_ENV
+            echo "BUILD__ARGOCD_ENVIRONMENT_NAME=staging" >> $GITHUB_ENV
+
+          elif [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]+.[0-9]+.[0-9]+-qa-[0-9]+$ ]]; then
+
+            echo "BUILD__AWS_ACCOUNT_ID=${{ secrets.FW__ECR_QA_AWS_ACCOUNT_ID }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_ACCESS_KEY_ID=${{ secrets.FW__ECR_QA_AWS_ACCESS_KEY_ID }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_SECRET_ACCESS_KEY=${{ secrets.FW__ECR_QA_AWS_SECRET_ACCESS_KEY }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_REGION=${{ secrets.FW__ECR_QA_AWS_REGION }}" >> $GITHUB_ENV
+
+            echo "BUILD__JAVA_PROFILE_NAME=qa" >> $GITHUB_ENV
+            echo "BUILD__ARGOCD_ENVIRONMENT_NAME=qa" >> $GITHUB_ENV
+
+          elif [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]+.[0-9]+.[0-9]+-dev-[0-9]+$ ]]; then
+
+            echo "BUILD__AWS_ACCOUNT_ID=${{ secrets.FW__ECR_DEVELOPMENT_AWS_ACCOUNT_ID }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_ACCESS_KEY_ID=${{ secrets.FW__ECR_DEVELOPMENT_AWS_ACCESS_KEY_ID }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_SECRET_ACCESS_KEY=${{ secrets.FW__ECR_DEVELOPMENT_AWS_SECRET_ACCESS_KEY }}" >> $GITHUB_ENV
+            echo "BUILD__AWS_REGION=${{ secrets.FW__ECR_DEVELOPMENT_AWS_REGION }}" >> $GITHUB_ENV
+
+            echo "BUILD__JAVA_PROFILE_NAME=dev" >> $GITHUB_ENV
+            echo "BUILD__ARGOCD_ENVIRONMENT_NAME=development" >> $GITHUB_ENV
+
+          else
+
+            echo "Deployment environment couldn't be identified from the tag provided, '${{ github.ref_name }}'."
+            echo "Terminating deployment."
+            exit 1
+
+          fi
+
+          echo "Detected deployment environment '${{ env.BUILD__JAVA_PROFILE_NAME }}'."
+
+        shell: bash
+
+      #
+      # AWS Credentials
+      #
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ env.BUILD__AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ env.BUILD__AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.BUILD__AWS_REGION }}
+
+      #
+      # AWS ECR Authentication
+      #
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v1
+
+      #
+      # Repository Name
+      #
+
+      - name: Repository Name
+        id: repository-name
+        run: |
+            DEFAULT_REPOSITORY_NAME=${{ github.event.repository.name }}
+            LOWER_CASE_REPOSITORY_NAME=$(echo "$DEFAULT_REPOSITORY_NAME" | tr '[:upper:]' '[:lower:]')
+            AMENDED_REPOSITORY_NAME=$(echo ${LOWER_CASE_REPOSITORY_NAME} | sed -e "s/^fw-//")
+
+            echo "BUILD__AMENDED_REPOSITORY_NAME=${AMENDED_REPOSITORY_NAME}" >> $GITHUB_ENV
+
+      #
+      # Docker build, tag and push to AWS ECR
+      #
+
+      - name: Build, tag and push to AWS ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY_NAME: ${{ env.BUILD__AMENDED_REPOSITORY_NAME }}
+          IMAGE_TAG: ${{ github.ref_name }}
+
+        run: |
+          docker build \
+            --tag $ECR_REGISTRY/$ECR_REPOSITORY_NAME:$IMAGE_TAG \
+            --build-arg FW__ARTIFACTORY_USERNAME=${{ vars.DC__ARTIFACTORY_USERNAME }} \
+            --build-arg FW__ARTIFACTORY_API_KEY=${{ secrets.DC__ARTIFACTORY_API_KEY }} \
+            --build-arg FW__JAVA_LIBS_BUILD_PROFILE=${{ env.BUILD__JAVA_PROFILE_NAME }} \
+            --file build/Dockerfile.build .
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_NAME:$IMAGE_TAG
+
+        shell: bash
+
+      #
+      # SSH Key Setup
+      #
+
+      - name: SSH Key Setup
+        env:
+          ENCRYPTION_KEY: ${{ secrets.FW__ARGOCD_REPOSITORY_SSH_PRIVATE_KEY }}
+          SSH_AUTH_SOCK: /tmp/ssh_agent.sock
+        run: |
+          ssh-agent -a $SSH_AUTH_SOCK > /dev/null
+          ssh-add - <<< "${ENCRYPTION_KEY}"
+
+      #
+      # Update CD Pipeline
+      #
+
+      - name: Update CD Pipeline
+        env:
+          SSH_AUTH_SOCK: /tmp/ssh_agent.sock
+          ECR_REPOSITORY_NAME: ${{ env.BUILD__AMENDED_REPOSITORY_NAME }}
+          DEPLOYMENT_FILE_PATH: ./applications/aws/${{ env.BUILD__AMENDED_REPOSITORY_NAME }}/${{ env.BUILD__ARGOCD_ENVIRONMENT_NAME }}/deployment.yaml
+          CRONJOB_FILE_PATH: ./applications/aws/${{ env.BUILD__AMENDED_REPOSITORY_NAME }}/${{ env.BUILD__ARGOCD_ENVIRONMENT_NAME }}/cronjob.yaml
+        run: |
+          git clone git@github.com:flywheel-digital/fw-iac-argocd.git
+          git config --global user.email "actions@github.com"
+          git config --global user.name "GitHub Actions"
+          cd ./fw-iac-argocd
+          [ -f ${DEPLOYMENT_FILE_PATH} ] && awk '{gsub("(version: ).*","version: ${{ github.ref_name }}",$0); print $0}' ${DEPLOYMENT_FILE_PATH} > ${DEPLOYMENT_FILE_PATH}.tmp && mv ${DEPLOYMENT_FILE_PATH}.tmp ${DEPLOYMENT_FILE_PATH} && git add ${DEPLOYMENT_FILE_PATH} || echo "INFO: Skipping as the Deployment manifest file couldn't be found"
+          [ -f ${DEPLOYMENT_FILE_PATH} ] && awk '{gsub("(image: ).*","image: ${{ env.BUILD__AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.BUILD__AWS_REGION }}.amazonaws.com/${{ env.BUILD__AMENDED_REPOSITORY_NAME }}:${{ github.ref_name }}",$0); print $0}' ${DEPLOYMENT_FILE_PATH} > ${DEPLOYMENT_FILE_PATH}.tmp && mv ${DEPLOYMENT_FILE_PATH}.tmp ${DEPLOYMENT_FILE_PATH} && git add ${DEPLOYMENT_FILE_PATH} || echo "INFO: Skipping as the Deployment manifest file couldn't be found"
+          [ -f ${CRONJOB_FILE_PATH} ] && awk '{gsub("(version: ).*","version: ${{ github.ref_name }}",$0); print $0}' ${CRONJOB_FILE_PATH} > ${CRONJOB_FILE_PATH}.tmp && mv ${CRONJOB_FILE_PATH}.tmp ${CRONJOB_FILE_PATH} && git add ${CRONJOB_FILE_PATH} || echo "INFO: Skipping as the CronJob manifest file couldn't be found"
+          [ -f ${CRONJOB_FILE_PATH} ] && awk '{gsub("(image: ).*","image: ${{ env.BUILD__AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.BUILD__AWS_REGION }}.amazonaws.com/${{ env.BUILD__AMENDED_REPOSITORY_NAME }}:${{ github.ref_name }}",$0); print $0}' ${CRONJOB_FILE_PATH} > ${CRONJOB_FILE_PATH}.tmp && mv ${CRONJOB_FILE_PATH}.tmp ${CRONJOB_FILE_PATH} && git add ${CRONJOB_FILE_PATH} || echo "INFO: Skipping as the CronJob manifest file couldn't be found"
+          git commit -m "Version auto-update: ${ECR_REPOSITORY_NAME} - ${{ github.ref_name }}"
+          git push

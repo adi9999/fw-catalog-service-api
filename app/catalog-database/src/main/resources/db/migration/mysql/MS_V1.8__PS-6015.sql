@@ -1,0 +1,19 @@
+INSERT INTO T_MODULE (NAME, MODULE_TYPE_ID, IS_ACTIVE, IS_DELETED) VALUES
+    ('Availability and Price', (SELECT ID FROM T_MODULE_TYPE WHERE NAME = 'Retail'), 'Y', 'N'),
+    ('Buy Box Trends', (SELECT ID FROM T_MODULE_TYPE WHERE NAME = 'Retail'), 'Y', 'N'),
+    ('Availability Trends', (SELECT ID FROM T_MODULE_TYPE WHERE NAME = 'Retail'), 'Y', 'N'),
+    ('Change Dashboard', (SELECT ID FROM T_MODULE_TYPE WHERE NAME = 'Retail'), 'Y', 'N'),
+    ('ASIN Detail', (SELECT ID FROM T_MODULE_TYPE WHERE NAME = 'Retail'), 'Y', 'N');
+
+
+INSERT INTO T_ROLE_MODULE (MODULE_ID, ROLE_ID)
+SELECT M.ID MODULE_ID, RM.ROLE_ID ROLE_ID FROM T_ROLE_MODULE RM
+CROSS JOIN T_MODULE M
+WHERE
+      RM.MODULE_ID = (SELECT ID FROM T_MODULE WHERE NAME = 'ASIN Central')
+  AND
+      M.NAME IN ('Availability and Price', 'Buy Box Trends', 'Availability Trends', 'Change Dashboard', 'ASIN Detail');
+
+UPDATE T_MODULE SET IS_DELETED = 'Y', IS_ACTIVE = 'N' WHERE NAME = 'ASIN Central';
+
+DELETE FROM T_ROLE_MODULE WHERE MODULE_ID = (SELECT ID FROM T_MODULE WHERE NAME = 'ASIN Central');

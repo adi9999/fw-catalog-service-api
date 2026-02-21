@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: catalog-service
+  cloud:
+    config:
+      fail-fast: true
+      uri: http://configuration-service-api/
+  data:
+    redis:
+      repositories:
+        enabled: false
+  mvc:
+    pathmatch:
+      matching-strategy: ANT_PATH_MATCHER
+key:
+  api:
+    grepsr: kQkzjtPw8j6EvdzVaJ0aI62BVUW3ZGHGaNTz7NYo
+  work-flow-labs:
+    secret: ${WFL_SECRET_KEY}
+    salt: ${WFL_SALT}
+---
+# Only the properties that differ from the base need be specified for each profile
+spring:
+  profiles: local
+  cloud:
+    config:
+      uri: http://localhost:8000

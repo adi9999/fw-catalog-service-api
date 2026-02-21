@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>com.flywheel</groupId>
+		<artifactId>flywheel-pom-parent</artifactId>
+		<version>2.0.0</version>
+	</parent>
+
+	<artifactId>catalog</artifactId>
+	<name>flywheel:catalog</name>
+	<version>2.0.0</version>
+	<description>flywheel catalog project</description>
+	<packaging>pom</packaging>
+
+	<properties>
+		<version.flywheel-commons-lib-snapshot>2.0.1-SNAPSHOT</version.flywheel-commons-lib-snapshot>
+		<version.flywheel-commons-lib-release>2.0.1</version.flywheel-commons-lib-release>
+		<version.flywheel-test-utilities-snapshot>2.0.0-SNAPSHOT</version.flywheel-test-utilities-snapshot>
+		<version.flywheel-test-utilities-release>2.0.0</version.flywheel-test-utilities-release>
+	</properties>
+
+	<profiles>
+		<profile>
+			<id>prod</id>
+			<properties>
+				<!-- No classifier profileTag to be defined for Production environment since Production will always
+				pull from the Artifactory Release Repository -->
+				<profileTag/>
+				<!-- The production Profile will always be resolving dependencies from Release Repository -->
+				<version.flywheel-commons-lib>${version.flywheel-commons-lib-release}</version.flywheel-commons-lib>
+				<version.flywheel-test-utilities>${version.flywheel-test-utilities-release}</version.flywheel-test-utilities>
+			</properties>
+		</profile>
+		<profile>
+			<id>staging</id>
+			<properties>
+				<profileTag>STAGING</profileTag>
+				<!-- The staging Profile will always be resolving dependencies from Snapshots Repository -->
+				<version.flywheel-commons-lib>${version.flywheel-commons-lib-snapshot}</version.flywheel-commons-lib>
+				<version.flywheel-test-utilities>${version.flywheel-test-utilities-snapshot}</version.flywheel-test-utilities>
+			</properties>
+		</profile>
+		<profile>
+			<id>qa</id>
+			<properties>
+				<profileTag>QA</profileTag>
+				<!-- The qa Profile will always be resolving dependencies from Snapshots Repository -->
+				<version.flywheel-commons-lib>${version.flywheel-commons-lib-snapshot}</version.flywheel-commons-lib>
+				<version.flywheel-test-utilities>${version.flywheel-test-utilities-snapshot}</version.flywheel-test-utilities>
+			</properties>
+		</profile>
+		<profile>
+			<id>dev</id>
+			<properties>
+				<profileTag>DEV</profileTag>
+				<!-- The dev Profile will always be resolving dependencies from Snapshots Repository -->
+				<version.flywheel-commons-lib>${version.flywheel-commons-lib-snapshot}</version.flywheel-commons-lib>
+				<version.flywheel-test-utilities>${version.flywheel-test-utilities-snapshot}</version.flywheel-test-utilities>
+			</properties>
+			<activation>
+				<!-- The development profile will be active be default if a profile is not specified explicitly
+				 using the -P flag when running a mvn command -->
+				<activeByDefault>true</activeByDefault>
+			</activation>
+		</profile>
+	</profiles>
+
+	<dependencies>
+		<dependency>
+			<groupId>com.flywheel</groupId>
+			<artifactId>flywheel-commons-lib</artifactId>
+			<version>${version.flywheel-commons-lib}</version>
+			<classifier>${profileTag}</classifier>
+			<type>jar</type>
+		</dependency>
+	</dependencies>
+
+	<modules>
+		<module>catalog-api</module>
+		<module>catalog-client</module>
+		<module>catalog-core</module>
+		<module>catalog-database</module>
+		<module>catalog-persistence</module>
+		<module>catalog-resource-model</module>
+		<module>catalog-resource</module>
+        <module>catalog-commons</module>
+    </modules>
+
+	<!-- Always resolve dependencies from the internal Release repository for Prod and Snapshot
+	repository for lower environments -->
+	<repositories>
+		<repository>
+			<id>central</id>
+			<name>artifactory-release</name>
+			<url>https://onespace.jfrog.io/artifactory/flywheel-libs-release</url>
+		</repository>
+		<repository>
+			<id>snapshots</id>
+			<name>artifactory-snapshot</name>
+			<url>https://onespace.jfrog.io/artifactory/flywheel-libs-snapshot</url>
+		</repository>
+	</repositories>
+</project>
